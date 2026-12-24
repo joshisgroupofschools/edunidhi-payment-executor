@@ -47,16 +47,26 @@ def main() -> int:
             "sha256": digest,
             "signature": signature,
         }, separators=(",", ":")).encode("utf-8")
-        request = Request(endpoint, data=body, headers={"Content-Type": "application/json"}, method="POST")
-        with urlopen(request, timeout=300) as response:
-            result = json.loads(response.read(10000).decode("utf-8"))
-        if not result.get("ok"):
-            print(json.dumps({"status": "rejected", "retry": bool(result.get("retry"))}))
-            return 1
-        print(json.dumps({"status": "saved", "duplicate": bool(result.get("duplicate"))}))
-        return 0
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError):
-        print(json.dumps({"status": "failed", "stage": "private_transfer"}))
+        for attempt in range(12):
+            request = Request(endpoint, data=body, headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urlopen(request, timeout=300) as response:
+                    result = json.loads(response.read(10000).decode("utf-8"))
+                if result.get("ok"):
+                    print(json.dumps({"status": "saved", "duplicate": bool(result.get("duplicate")), "attempt": attempt + 1}))
+                    return 0
+                if not result.get("retry"):
+                    print(json.dumps({"status": "rejected", "attempt": attempt + 1}))
+                    return 1
+            except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError):
+                pass
+            if attempt < 11:
+                import time
+                time.sleep(5)
+        print(json.dumps({"status": "failed", "stage": "private_transfer", "attempts": 12}))
+        return 1
+    except (OSError, ValueError, TypeError):
+        print(json.dumps({"status": "failed", "stage": "snapshot_read"}))
         return 1
 
 
