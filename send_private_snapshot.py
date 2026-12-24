@@ -12,6 +12,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from endpoint_validation import is_edunidhi_web_app_endpoint
+
 
 MAX_COMPRESSED_BYTES = 30_000_000
 
@@ -22,7 +24,7 @@ def main() -> int:
     run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
     run_token = os.environ.get("GITHUB_TOKEN", "").strip()
     callback_secret = os.environ.get("PAYMENT_EXECUTOR_CALLBACK_SECRET", "")
-    if not endpoint.startswith("https://script.google.com/") or not run_id.isdigit() or len(run_token) < 20 or len(callback_secret) < 32:
+    if not is_edunidhi_web_app_endpoint(endpoint) or not run_id.isdigit() or len(run_token) < 20 or len(callback_secret) < 32:
         print(json.dumps({"status": "failed", "stage": "configuration"}))
         return 1
     try:

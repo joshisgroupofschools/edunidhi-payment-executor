@@ -6,6 +6,8 @@ This repository contains only the SchoolKnot extraction runner and its direct, a
 
 The repository must remain private until management approves publication. Configure these values through GitHub's repository Settings UI; never add them to a file or paste them into an issue, pull request, chat, or workflow log.
 
+The runner accepts only an HTTPS endpoint on the exact `script.google.com` host with the Apps Script `/macros/s/{deployment-id}/exec` path. Lookalike hosts, alternate ports, query strings, and fragment-based redirects are rejected before any token or financial payload is sent.
+
 ### GitHub Actions variables
 
 Add `EDUNIDHI_APPS_SCRIPT_URL` as a repository Actions variable. It must be the existing Edunidhi Apps Script `/exec` URL over HTTPS.

@@ -8,6 +8,8 @@ import os
 import time
 from urllib.request import Request, urlopen
 
+from endpoint_validation import is_edunidhi_web_app_endpoint
+
 
 def main() -> int:
     endpoint = os.environ.get("EDUNIDHI_APPS_SCRIPT_URL", "").strip()
@@ -17,7 +19,7 @@ def main() -> int:
     issued_at = os.environ.get("REQUEST_ISSUED_AT", "").strip()
     signature = os.environ.get("REQUEST_SIGNATURE", "").strip().lower()
     kind = os.environ.get("REQUEST_KIND", "").strip()
-    if not endpoint.startswith("https://script.google.com/") or not run_id.isdigit() or len(run_token) < 20 or len(secret) < 32:
+    if not is_edunidhi_web_app_endpoint(endpoint) or not run_id.isdigit() or len(run_token) < 20 or len(secret) < 32:
         print(json.dumps({"status": "rejected", "stage": "configuration"}))
         return 1
     try:
