@@ -6,6 +6,12 @@ from unittest.mock import patch
 
 
 class WorkflowPrivacyTests(unittest.TestCase):
+    def test_both_private_transfer_stages_validate_the_receiver_url(self):
+        for filename in ("claim_run.py", "send_private_snapshot.py"):
+            source = Path(filename).read_text(encoding="utf-8")
+            self.assertIn("from endpoint_validation import is_edunidhi_web_app_endpoint", source)
+            self.assertIn("if not is_edunidhi_web_app_endpoint(endpoint)", source)
+
     def test_production_workflow_has_no_public_data_transfer_artifact(self):
         text = Path(".github/workflows/payment-sync.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", text)
