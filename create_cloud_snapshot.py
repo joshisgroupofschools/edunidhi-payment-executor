@@ -41,9 +41,10 @@ def main() -> dict:
             raise SnapshotStageError("payment_delta", type(error).__name__) from None
         captured_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         snapshot = {
-            "mode": "payment_delta", "snapshot_id": os.environ.get("GITHUB_RUN_ID", "local"),
+            "schema_version": 1, "mode": "payment_delta", "snapshot_id": os.environ.get("GITHUB_RUN_ID", "local"),
             "captured_at_utc": captured_at, "academic_year_id": academic_year_id,
-            "start_date": start_date, "receipt_history": receipts,
+            "start_date": start_date, "collection_reconciled": receipts.get("collection_reconciled") is True,
+            "receipt_history": receipts,
         }
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -97,6 +98,7 @@ def main() -> dict:
     if len(records) != result["report_student_count"]:
         raise RuntimeError("The report record count changed after reconciliation")
     snapshot = {
+        "schema_version": 1,
         "snapshot_id": os.environ.get("GITHUB_RUN_ID", "local-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")),
         "captured_at_utc": result["captured_at_utc"],
         "academic_year": result["academic_year"],

@@ -28,7 +28,7 @@ class PrivateCallbackTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.temp.name, "snapshot.json")
         with open(self.path, "w", encoding="utf-8") as target:
-            json.dump({"snapshot_id": "synthetic-71", "reconciled": True, "records": []}, target, separators=(",", ":"))
+            json.dump({"schema_version": 1, "snapshot_id": "synthetic-71", "reconciled": True, "records": []}, target, separators=(",", ":"))
         self.env = patch.dict(os.environ, {
             "SNAPSHOT_PATH": self.path,
             "EDUNIDHI_APPS_SCRIPT_URL": "https://script.google.com/macros/s/test/exec",
@@ -55,6 +55,23 @@ class PrivateCallbackTests(unittest.TestCase):
         self.assertTrue(hmac.compare_digest(expected, payload["signature"]))
         self.assertEqual(json.loads(raw)["snapshot_id"], "synthetic-71")
         self.assertNotIn(b"synthetic-71", request.data)
+
+    @patch("send_private_snapshot.urlopen", return_value=Response())
+    def test_posts_reconciled_payment_delta_without_full_roster_flag(self, opened):
+        with open(self.path, "w", encoding="utf-8") as target:
+            json.dump({"schema_version": 1, "mode": "payment_delta", "snapshot_id": "synthetic-72",
+                       "receipt_history": {"complete": True, "collection_reconciled": True, "records": []}}, target)
+        self.assertEqual(send_private_snapshot.main(), 0)
+        payload = json.loads(opened.call_args.args[0].data)
+        self.assertEqual(payload["action"], "completePaymentExecutorRun")
+
+    def test_unreconciled_payment_delta_is_not_sent(self):
+        with open(self.path, "w", encoding="utf-8") as target:
+            json.dump({"schema_version": 1, "mode": "payment_delta",
+                       "receipt_history": {"collection_reconciled": False}}, target)
+        with patch("send_private_snapshot.urlopen") as opened:
+            self.assertEqual(send_private_snapshot.main(), 1)
+            opened.assert_not_called()
 
     def test_unreconciled_snapshot_is_not_sent(self):
         with open(self.path, "w", encoding="utf-8") as target:

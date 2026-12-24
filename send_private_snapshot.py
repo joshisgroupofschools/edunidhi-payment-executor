@@ -28,7 +28,15 @@ def main() -> int:
     try:
         raw = path.read_bytes()
         snapshot = json.loads(raw)
-        if not isinstance(snapshot, dict) or not snapshot.get("reconciled", snapshot.get("collection_reconciled", False)):
+        if not isinstance(snapshot, dict) or snapshot.get("schema_version") != 1:
+            print(json.dumps({"status": "failed", "stage": "snapshot_validation"}))
+            return 1
+        if snapshot.get("mode") == "payment_delta":
+            history = snapshot.get("receipt_history")
+            reconciled = isinstance(history, dict) and history.get("collection_reconciled") is True
+        else:
+            reconciled = snapshot.get("reconciled") is True
+        if not reconciled:
             print(json.dumps({"status": "failed", "stage": "snapshot_validation"}))
             return 1
         compressed = gzip.compress(raw, compresslevel=6, mtime=0)
