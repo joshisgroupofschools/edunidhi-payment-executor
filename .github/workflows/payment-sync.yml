@@ -1,0 +1,96 @@
+name: Edunidhi payment synchronization
+run-name: SSC update ${{ inputs.request_id || github.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Authorized request ID issued by Edunidhi Apps Script
+        required: true
+        type: string
+      payment_delta:
+        description: Reconcile receipts since the previous verified check
+        required: false
+        type: boolean
+        default: false
+      payment_delta_start_date:
+        description: Overlap start date issued by Edunidhi Apps Script
+        required: false
+        type: string
+      payment_delta_academic_year_id:
+        description: Active academic year issued by Edunidhi Apps Script
+        required: false
+        type: string
+      receipt_allocation_backfill:
+        description: Explicit historical allocation backfill
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: edunidhi-production-schoolknot-sync
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the protected production branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install the pinned extraction dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-cloud.txt
+          google-chrome --version
+
+      - name: Extract and reconcile SchoolKnot figures
+        env:
+          SCHOOLKNOT_STORAGE_STATE_GZIP_B64: ${{ secrets.SCHOOLKNOT_STORAGE_STATE_GZIP_B64 }}
+          SCHOOLKNOT_USERNAME: ${{ secrets.SCHOOLKNOT_USERNAME }}
+          SCHOOLKNOT_PASSWORD: ${{ secrets.SCHOOLKNOT_PASSWORD }}
+          SCHOOLKNOT_CHROMIUM_CHANNEL: chrome
+          SCHOOLKNOT_FETCH_ALL_ALLOCATIONS: ${{ inputs.receipt_allocation_backfill && '1' || '0' }}
+          SCHOOLKNOT_PAYMENT_DELTA: ${{ inputs.payment_delta && '1' || '0' }}
+          SCHOOLKNOT_DELTA_START_DATE: ${{ inputs.payment_delta_start_date }}
+          SCHOOLKNOT_DELTA_ACADEMIC_YEAR_ID: ${{ inputs.payment_delta_academic_year_id }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set +x
+          python - <<'PY'
+          import json
+          try:
+              from create_cloud_snapshot import main
+              result = main()
+              valid = result.get("reconciled", result.get("collection_reconciled", False))
+              print(json.dumps({"status": "verified" if valid else "failed", "mode": result.get("mode", "full"), "elapsed_seconds": result.get("elapsed_seconds")}))
+              if not valid:
+                  raise SystemExit(1)
+          except Exception as error:
+              print(json.dumps({"status": "failed", "stage": getattr(error, "stage", "extraction"), "error_type": type(error).__name__}))
+              raise SystemExit(1) from None
+          PY
+
+      - name: Deliver the snapshot over the authenticated private callback
+        env:
+          EDUNIDHI_APPS_SCRIPT_URL: ${{ vars.EDUNIDHI_APPS_SCRIPT_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PAYMENT_EXECUTOR_CALLBACK_SECRET: ${{ secrets.PAYMENT_EXECUTOR_CALLBACK_SECRET }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          SNAPSHOT_PATH: output/cloud_snapshot.json
+        run: python send_private_snapshot.py
+
+      - name: Remove local financial snapshot
+        if: always()
+        run: rm -f output/cloud_snapshot.json output/school_fee_ssc_installments_1_6.csv
