@@ -373,7 +373,7 @@ def fetch_all_finance() -> dict:
                 "active_students": active_students,
                 "active_student_count": len(active_students),
                 "active_roster_reconciled": True,
-                "all_fee_students_in_active_roster": len(due_admissions),
+                "all_fee_students_in_active_roster": len(due_identities),
                 "receipts": receipts,
             }
         finally:
