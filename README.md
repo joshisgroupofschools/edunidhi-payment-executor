@@ -6,14 +6,18 @@ This repository contains only the SchoolKnot extraction runner and its direct, a
 
 The repository must remain private until management approves publication. Configure values through GitHub Settings; never add them to a file or paste them into an issue, pull request, chat, or workflow log.
 
-### GitHub Actions Environment gate
+### GitHub Actions credential boundary
 
-Create a GitHub Actions Environment named `schoolknot-production` before enabling this workflow. Require an independent reviewer for every run and allow deployments from the protected `main` branch only. Keep the reviewer separate from the person dispatching updates. GitHub must hold the job before any step starts. Do not run the workflow until these protections are visible in repository Settings → Environments.
+Keep this repository private and unconfigured until the sanitized source has passed independent audit and management approves public release. The current private GitHub Free repository does not support the required branch-protection and Environment credential controls. The `environment` declaration alone is not a gate. There are currently no Actions secrets, variables, environment settings, or workflow runs in this repository. Do not add credentials or dispatch this workflow in the current state.
 
-The current repository is private on GitHub Free. GitHub currently does not offer required reviewers, environment secrets/deployment branches, or branch-protection API access for this private repository on that plan. The `environment` declaration below does not create a reviewer gate by itself. Do not add SchoolKnot credentials as repository secrets or dispatch this workflow while that remains true. Keep the executor private and unconfigured until management approves publication (where public-repository environment protection is available) or separately authorizes an eligible private plan. No paid usage is enabled.
+After publication is approved, configure protections **before adding credentials**:
 
-Once an approved environment gate exists, store values below as **environment-level** variables and secrets on `schoolknot-production`, not repository-level values. The Apps Script callback commit allowlist is a second independent import control.
+1. Protect `main`: require changes through pull requests, require an independent approval, require CODEOWNERS review for `.github/workflows/**` and the extractor/callback code, dismiss stale approvals, block force pushes and direct pushes, and prevent administrator bypass.
+2. Create the `schoolknot-production` Environment and allow deployments from `main` only. Do not require a reviewer for every run: that would block login-triggered and midnight/noon automatic refreshes. Workflow-code changes are gated by branch review; the Environment limits where its credentials can be used.
+3. Confirm the protections in GitHub Settings and test an untrusted pull request/branch without production credentials configured.
+4. Only then configure the environment-level variables and secrets below. Keep Apps Script's reviewed commit allowlist as an independent callback/import check.
 
+Do not enable paid usage. If the public Free repository cannot enforce the described controls at configuration time, stop before adding credentials and report the missing control rather than relying on callback rejection.
 The runner accepts only an HTTPS endpoint on the exact `script.google.com` host with the Apps Script `/macros/s/{deployment-id}/exec` path. Lookalike hosts, alternate ports, query strings, and fragment-based redirects are rejected before any token or financial payload is sent.
 
 ### GitHub Actions variables
@@ -44,10 +48,10 @@ Keep the existing private executor token and current workflow configuration inta
 
 ## Security and operations
 
-- The production workflow is manually dispatched only and rejects requests without an Edunidhi HMAC-signed, time-limited request claim.
+- Apps Script dispatches the production workflow for login payment checks and scheduled midnight/noon full refreshes; it rejects requests without an Edunidhi HMAC-signed, time-limited request claim.
 - The workflow has read-only `GITHUB_TOKEN` permissions and no pull-request trigger, artifact upload, or cache of extracted data.
 - The callback verifies the signed compressed payload, exact repository/run identity, replay state, schema and SchoolKnot reconciliation before writing.
-- Apps Script rejects workflow runs unless their exact source commit matches `PAYMENT_EXECUTOR_ALLOWED_HEAD_SHA`. This does not by itself protect SchoolKnot credentials from a modified workflow, so it is not a substitute for an approved GitHub Environment gate.
+- Apps Script rejects callback/import runs unless their exact source commit matches `PAYMENT_EXECUTOR_ALLOWED_HEAD_SHA`. This does not by itself protect SchoolKnot credentials from a modified workflow; protected `main` and main-only Environment access are required before credentials are added.
 - A missing variable or secret causes the run to fail before source credentials are used or data is sent.
 - Never use a real student record as a test fixture. Local tests use synthetic data.
 - A successful local test does not mean production is configured or synchronized.
