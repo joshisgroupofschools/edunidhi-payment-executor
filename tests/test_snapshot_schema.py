@@ -20,8 +20,9 @@ class SnapshotSchemaTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             target = os.path.join(directory, "snapshot.json")
+            write_snapshot = create_cloud_snapshot.write_private_snapshot
             with patch.dict(os.environ, {"SCHOOLKNOT_PAYMENT_DELTA": "1", "SCHOOLKNOT_DELTA_ACADEMIC_YEAR_ID": "2026", "SCHOOLKNOT_DELTA_START_DATE": "2026-12-23", "GITHUB_RUN_ID": "123456789"}), \
-                    patch.object(create_cloud_snapshot, "OUTPUT", create_cloud_snapshot.Path(target)), \
+                    patch.object(create_cloud_snapshot, "write_private_snapshot", side_effect=lambda snapshot: write_snapshot(snapshot, create_cloud_snapshot.Path(target))), \
                     patch.object(create_cloud_snapshot, "_read_receipts", return_value=receipt_history):
                 result = create_cloud_snapshot.main()
             with open(target, encoding="utf-8") as source:

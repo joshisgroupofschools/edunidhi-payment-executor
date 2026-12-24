@@ -1,0 +1,10 @@
+# Short-lived SchoolKnot records and reconciliation output must never enter Git.
+/output/
+*.storage-state.json
+*.storage-state.json.gz
+schoolknot-auth-state*
+playwright/.auth/
+test-results/
+playwright-report/
+__pycache__/
+*.py[cod]

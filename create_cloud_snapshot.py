@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -15,6 +16,43 @@ from ssc_categories import classify_student
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "output" / "cloud_snapshot.json"
+
+
+def write_private_snapshot(snapshot: dict, path: Path = OUTPUT) -> None:
+    """Atomically write transient financial data with owner-only permissions."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(target.parent, 0o700)
+    except OSError:
+        # Some local filesystems do not implement POSIX directory modes.
+        pass
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=target.parent,
+            prefix=".cloud_snapshot.", suffix=".tmp", delete=False,
+        ) as output:
+            temporary_path = Path(output.name)
+            output.write(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")))
+            output.flush()
+            os.fsync(output.fileno())
+        try:
+            os.chmod(temporary_path, 0o600)
+        except OSError:
+            pass
+        os.replace(temporary_path, target)
+        temporary_path = None
+        try:
+            os.chmod(target, 0o600)
+        except OSError:
+            pass
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink()
+            except FileNotFoundError:
+                pass
 
 
 class SnapshotStageError(RuntimeError):
@@ -46,8 +84,7 @@ def main() -> dict:
             "start_date": start_date, "collection_reconciled": receipts.get("collection_reconciled") is True,
             "receipt_history": receipts,
         }
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        write_private_snapshot(snapshot)
         return {"mode": "payment_delta", "receipt_record_count": receipts["record_count"],
                 "collection_reconciled": receipts["collection_reconciled"],
                 "elapsed_seconds": round(time.perf_counter() - started, 2)}
@@ -140,8 +177,7 @@ def main() -> dict:
         },
         "receipt_history": all_finance["receipts"],
     }
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    write_private_snapshot(snapshot)
     return {
         "reconciled": snapshot["reconciled"],
         "academic_year": snapshot["academic_year"],
