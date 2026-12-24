@@ -4,17 +4,25 @@ This repository contains only the SchoolKnot extraction runner and its direct, a
 
 ## Required configuration
 
-The repository must remain private until management approves publication. Configure these values through GitHub's repository Settings UI; never add them to a file or paste them into an issue, pull request, chat, or workflow log.
+The repository must remain private until management approves publication. Configure values through GitHub Settings; never add them to a file or paste them into an issue, pull request, chat, or workflow log.
+
+### GitHub Actions Environment gate
+
+Create a GitHub Actions Environment named `schoolknot-production` before enabling this workflow. Require an independent reviewer for every run and allow deployments from the protected `main` branch only. Keep the reviewer separate from the person dispatching updates. GitHub must hold the job before any step starts. Do not run the workflow until these protections are visible in repository Settings → Environments.
+
+The current repository is private on GitHub Free. GitHub currently does not offer required reviewers, environment secrets/deployment branches, or branch-protection API access for this private repository on that plan. The `environment` declaration below does not create a reviewer gate by itself. Do not add SchoolKnot credentials as repository secrets or dispatch this workflow while that remains true. Keep the executor private and unconfigured until management approves publication (where public-repository environment protection is available) or separately authorizes an eligible private plan. No paid usage is enabled.
+
+Once an approved environment gate exists, store values below as **environment-level** variables and secrets on `schoolknot-production`, not repository-level values. The Apps Script callback commit allowlist is a second independent import control.
 
 The runner accepts only an HTTPS endpoint on the exact `script.google.com` host with the Apps Script `/macros/s/{deployment-id}/exec` path. Lookalike hosts, alternate ports, query strings, and fragment-based redirects are rejected before any token or financial payload is sent.
 
 ### GitHub Actions variables
 
-Add `EDUNIDHI_APPS_SCRIPT_URL` as a repository Actions variable. It must be the existing Edunidhi Apps Script `/exec` URL over HTTPS.
+Add `EDUNIDHI_APPS_SCRIPT_URL` as an environment Actions variable. It must be the existing Edunidhi Apps Script `/exec` URL over HTTPS.
 
 ### GitHub Actions secrets
 
-Add the following repository Actions secrets:
+Add the following environment Actions secrets:
 
 - `SCHOOLKNOT_USERNAME` — the authorized SchoolKnot account used for extraction.
 - `SCHOOLKNOT_PASSWORD` — that account's password.
@@ -39,7 +47,7 @@ Keep the existing private executor token and current workflow configuration inta
 - The production workflow is manually dispatched only and rejects requests without an Edunidhi HMAC-signed, time-limited request claim.
 - The workflow has read-only `GITHUB_TOKEN` permissions and no pull-request trigger, artifact upload, or cache of extracted data.
 - The callback verifies the signed compressed payload, exact repository/run identity, replay state, schema and SchoolKnot reconciliation before writing.
-- Apps Script rejects workflow runs unless their exact source commit matches `PAYMENT_EXECUTOR_ALLOWED_HEAD_SHA`. This is the production safeguard when private-repository branch protection is unavailable on the current GitHub plan; a changed workflow cannot use SchoolKnot secrets until management explicitly approves its commit.
+- Apps Script rejects workflow runs unless their exact source commit matches `PAYMENT_EXECUTOR_ALLOWED_HEAD_SHA`. This does not by itself protect SchoolKnot credentials from a modified workflow, so it is not a substitute for an approved GitHub Environment gate.
 - A missing variable or secret causes the run to fail before source credentials are used or data is sent.
 - Never use a real student record as a test fixture. Local tests use synthetic data.
 - A successful local test does not mean production is configured or synchronized.

@@ -46,6 +46,9 @@ concurrency:
 jobs:
   synchronize:
     if: github.ref == 'refs/heads/main'
+    # GitHub Environment protection is the credential boundary. Configure
+    # required reviewers and main-only deployment branches before any run.
+    environment: schoolknot-production
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

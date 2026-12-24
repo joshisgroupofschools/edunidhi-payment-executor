@@ -24,6 +24,7 @@ class WorkflowPrivacyTests(unittest.TestCase):
         self.assertIn("python claim_run.py", text)
         self.assertIn("request_signature:", text)
         self.assertIn("if: github.ref == 'refs/heads/main'", text)
+        self.assertIn("environment: schoolknot-production", text)
         self.assertLess(text.index("python claim_run.py"), text.index("SCHOOLKNOT_PASSWORD"), "Edunidhi authorization is checked before SchoolKnot credentials enter the extraction step")
         self.assertNotIn("upload-pages-artifact", text)
 
