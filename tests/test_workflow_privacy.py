@@ -25,6 +25,8 @@ class WorkflowPrivacyTests(unittest.TestCase):
         self.assertIn("request_signature:", text)
         self.assertIn("if: github.ref == 'refs/heads/main'", text)
         self.assertIn("environment: schoolknot-production", text)
+        job = text.split("jobs:", 1)[1]
+        self.assertLess(job.index("environment: schoolknot-production"), job.index("steps:"), "the environment approval gate must guard the whole job before any credential-bearing step")
         self.assertLess(text.index("python claim_run.py"), text.index("SCHOOLKNOT_PASSWORD"), "Edunidhi authorization is checked before SchoolKnot credentials enter the extraction step")
         self.assertNotIn("upload-pages-artifact", text)
 
