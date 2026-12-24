@@ -1,5 +1,7 @@
 # Short-lived SchoolKnot records and reconciliation output must never enter Git.
 /output/
+/data/browser-profile/
+*.json.tmp
 *.storage-state.json
 *.storage-state.json.gz
 schoolknot-auth-state*

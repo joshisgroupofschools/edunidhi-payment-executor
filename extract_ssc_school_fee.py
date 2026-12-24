@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import base64
 import gzip
+import io
 import json
 import os
 import re
@@ -13,6 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from schoolknot_http_auth import schoolknot_due_report_html, schoolknot_fee_term_schedule_payload
+from private_output import write_private_bytes
 
 from schoolknot_source import (
     IncompleteReport,
@@ -198,12 +200,13 @@ def fetch_ssc_report():
 
             csv_rows.sort(key=lambda row: (row["Class"].casefold(), row["Admission Number"].casefold()))
             OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-            with OUTPUT_FILE.open("w", newline="", encoding="utf-8-sig") as f:
-                writer = csv.DictWriter(f, fieldnames=HEADERS)
-                writer.writeheader()
-                for row in csv_rows:
-                    writer.writerow({key: format(value, ".2f") if hasattr(value, "quantize") else value
-                                     for key, value in row.items()})
+            serialized_csv = io.StringIO(newline="")
+            writer = csv.DictWriter(serialized_csv, fieldnames=HEADERS)
+            writer.writeheader()
+            for row in csv_rows:
+                writer.writerow({key: format(value, ".2f") if hasattr(value, "quantize") else value
+                                 for key, value in row.items()})
+            write_private_bytes(OUTPUT_FILE, serialized_csv.getvalue().encode("utf-8-sig"))
 
             return {
                 "path": OUTPUT_FILE,

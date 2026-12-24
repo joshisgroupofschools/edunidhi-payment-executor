@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 import time
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -12,6 +11,7 @@ from pathlib import Path
 from extract_ssc_school_fee import fetch_ssc_report
 from extract_schoolknot_finance import _read_receipts, fetch_all_finance
 from ssc_categories import classify_student
+from private_output import write_private_bytes
 
 
 ROOT = Path(__file__).resolve().parent
@@ -20,39 +20,8 @@ OUTPUT = ROOT / "output" / "cloud_snapshot.json"
 
 def write_private_snapshot(snapshot: dict, path: Path = OUTPUT) -> None:
     """Atomically write transient financial data with owner-only permissions."""
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        os.chmod(target.parent, 0o700)
-    except OSError:
-        # Some local filesystems do not implement POSIX directory modes.
-        pass
-    temporary_path = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=target.parent,
-            prefix=".cloud_snapshot.", suffix=".tmp", delete=False,
-        ) as output:
-            temporary_path = Path(output.name)
-            output.write(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")))
-            output.flush()
-            os.fsync(output.fileno())
-        try:
-            os.chmod(temporary_path, 0o600)
-        except OSError:
-            pass
-        os.replace(temporary_path, target)
-        temporary_path = None
-        try:
-            os.chmod(target, 0o600)
-        except OSError:
-            pass
-    finally:
-        if temporary_path is not None:
-            try:
-                temporary_path.unlink()
-            except FileNotFoundError:
-                pass
+    encoded = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    write_private_bytes(Path(path), encoded)
 
 
 class SnapshotStageError(RuntimeError):

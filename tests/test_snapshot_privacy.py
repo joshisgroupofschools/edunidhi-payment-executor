@@ -33,6 +33,7 @@ class SnapshotPrivacyTests(unittest.TestCase):
     def test_transient_financial_output_is_git_ignored(self):
         ignore = Path(".gitignore").read_text(encoding="utf-8")
         self.assertIn("/output/", ignore)
+        self.assertIn("/data/browser-profile/", ignore)
         self.assertIn("*.storage-state.json.gz", ignore)
         self.assertIn("playwright/.auth/", ignore)
 
