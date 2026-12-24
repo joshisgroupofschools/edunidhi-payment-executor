@@ -231,19 +231,10 @@ def fetch_ssc_report():
 
 def main():
     result = fetch_ssc_report()
-    print(f"CSV: {result['path']}")
-    print(f"Academic year: {result['academic_year']}")
-    print(f"Students with an outstanding balance in installments 1-6: {result['student_count']}")
-    print(f"Students in the complete School Fee SSC Total Due report: {result['report_student_count']}")
-    for number in range(1, 7):
-        amount = result["installment_totals"][f"INSTALLMENT {number}"]
-        print(f"Installment {number}: {amount:,.2f}")
-    selected_total = sum(result["installment_totals"].values(), _money("0"))
-    print(f"Grand total for installments 1-6: {selected_total:,.2f}")
-    print(f"Full School Fee SSC total across all 12 installments: {result['grand_total']:,.2f}")
-    print(f"Matched SchoolKnot report totals: {result['reconciled']}")
-    if not result["section_column_in_report"]:
-        print("Section: SchoolKnot's Due Report has no separate Section field; CSV Section cells are blank.")
+    reconciled = result.get("reconciled") is True
+    print(json.dumps({"status": "verified" if reconciled else "failed"}))
+    if not reconciled:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

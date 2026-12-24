@@ -1,5 +1,8 @@
 import unittest
+import contextlib
+import io
 from pathlib import Path
+from unittest.mock import patch
 
 
 class WorkflowPrivacyTests(unittest.TestCase):
@@ -27,6 +30,29 @@ class WorkflowPrivacyTests(unittest.TestCase):
         self.assertNotIn("print(raw", source)
         self.assertNotIn("print(body", source)
         self.assertNotIn("response.read()", source)
+
+    def test_extraction_command_summaries_never_print_financial_payloads(self):
+        snapshot_source = Path("create_cloud_snapshot.py").read_text(encoding="utf-8")
+        self.assertNotIn("print(json.dumps(main()", snapshot_source)
+        self.assertIn('print(json.dumps({"status": "verified" if reconciled else "failed"}))', snapshot_source)
+
+        extraction_source = Path("extract_ssc_school_fee.py").read_text(encoding="utf-8")
+        self.assertNotIn("Installment {number}", extraction_source)
+        self.assertNotIn("Grand total for installments", extraction_source)
+
+        import extract_ssc_school_fee
+        fake_result = {
+            "reconciled": True, "path": "synthetic-private.csv", "academic_year": "synthetic",
+            "student_count": 9, "report_student_count": 10,
+            "installment_totals": {f"INSTALLMENT {number}": 12345 for number in range(1, 7)},
+            "grand_total": 99999, "section_column_in_report": True,
+        }
+        output = io.StringIO()
+        with patch.object(extract_ssc_school_fee, "fetch_ssc_report", return_value=fake_result), contextlib.redirect_stdout(output):
+            extract_ssc_school_fee.main()
+        self.assertEqual(output.getvalue().strip(), '{"status": "verified"}')
+        self.assertNotIn("12345", output.getvalue())
+        self.assertNotIn("synthetic-private.csv", output.getvalue())
 
 
 if __name__ == "__main__":

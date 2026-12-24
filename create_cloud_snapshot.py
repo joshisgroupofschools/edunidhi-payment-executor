@@ -187,4 +187,13 @@ def main() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(), sort_keys=True))
+    snapshot = main()
+    history = snapshot.get("receipt_history")
+    reconciled = (
+        history.get("collection_reconciled") is True
+        if snapshot.get("mode") == "payment_delta" and isinstance(history, dict)
+        else snapshot.get("reconciled") is True
+    )
+    print(json.dumps({"status": "verified" if reconciled else "failed"}))
+    if not reconciled:
+        raise SystemExit(1)
