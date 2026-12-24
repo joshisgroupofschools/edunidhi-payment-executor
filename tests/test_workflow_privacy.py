@@ -1,0 +1,25 @@
+import unittest
+from pathlib import Path
+
+
+class WorkflowPrivacyTests(unittest.TestCase):
+    def test_production_workflow_has_no_public_data_transfer_artifact(self):
+        text = Path(".github/workflows/payment-sync.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", text)
+        self.assertNotIn("pull_request", text)
+        self.assertNotIn("upload-artifact", text)
+        self.assertNotIn("actions/cache", text)
+        self.assertIn("actions: read", text)
+        self.assertIn("contents: read", text)
+        self.assertIn("python send_private_snapshot.py", text)
+        self.assertIn("if: github.ref == 'refs/heads/main'", text)
+
+    def test_private_sender_does_not_print_payload_or_response_body(self):
+        source = Path("send_private_snapshot.py").read_text(encoding="utf-8")
+        self.assertNotIn("print(raw", source)
+        self.assertNotIn("print(body", source)
+        self.assertNotIn("response.read()", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
