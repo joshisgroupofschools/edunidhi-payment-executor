@@ -1,1 +1,5 @@
-playwright>=1.49.0,<2
+# Production extraction dependency set; update only after the pinned workflow tests pass.
+playwright==1.66.1
+greenlet==3.5.6
+pyee==16.1.1
+typing-extensions==4.16.0
