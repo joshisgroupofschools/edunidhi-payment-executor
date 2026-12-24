@@ -27,6 +27,7 @@ In the Edunidhi Apps Script project, add:
 
 - `PAYMENT_EXECUTOR_ENABLED` = `yes` (leave unset until the new backend is deployed and verified).
 - `PAYMENT_EXECUTOR_CALLBACK_SECRET` = the same random callback secret stored in GitHub.
+- `PAYMENT_EXECUTOR_ALLOWED_HEAD_SHA` = the reviewed 40-character `main` commit SHA allowed to use production secrets. The current reviewed executor commit is `3272860b047f96893fd584c7209881a38c8095bf`; update this property only after reviewing a new executor revision.
 - `PAYMENT_EXECUTOR_GITHUB_TOKEN` = a fine-grained token scoped only to `joshisgroupofschools/edunidhi-payment-executor`, with Actions read/write permission and repository metadata read access. It is used only by Apps Script to dispatch the workflow and verify its run.
 
 Keep the existing private executor token and current workflow configuration intact until the new integration has passed production verification. Do not run `authorizeAndSetInitialSchedule` or any permission migration as part of this setup.
@@ -36,6 +37,7 @@ Keep the existing private executor token and current workflow configuration inta
 - The production workflow is manually dispatched only and rejects requests without an Edunidhi HMAC-signed, time-limited request claim.
 - The workflow has read-only `GITHUB_TOKEN` permissions and no pull-request trigger, artifact upload, or cache of extracted data.
 - The callback verifies the signed compressed payload, exact repository/run identity, replay state, schema and SchoolKnot reconciliation before writing.
+- Apps Script rejects workflow runs unless their exact source commit matches `PAYMENT_EXECUTOR_ALLOWED_HEAD_SHA`. This is the production safeguard when private-repository branch protection is unavailable on the current GitHub plan; a changed workflow cannot use SchoolKnot secrets until management explicitly approves its commit.
 - A missing variable or secret causes the run to fail before source credentials are used or data is sent.
 - Never use a real student record as a test fixture. Local tests use synthetic data.
 - A successful local test does not mean production is configured or synchronized.
