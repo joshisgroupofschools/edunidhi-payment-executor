@@ -15,6 +15,8 @@ class WorkflowPrivacyTests(unittest.TestCase):
         self.assertIn("python claim_run.py", text)
         self.assertIn("request_signature:", text)
         self.assertIn("if: github.ref == 'refs/heads/main'", text)
+        self.assertLess(text.index("python claim_run.py"), text.index("SCHOOLKNOT_PASSWORD"), "Edunidhi authorization is checked before SchoolKnot credentials enter the extraction step")
+        self.assertNotIn("upload-pages-artifact", text)
 
     def test_private_sender_does_not_print_payload_or_response_body(self):
         source = Path("send_private_snapshot.py").read_text(encoding="utf-8")
