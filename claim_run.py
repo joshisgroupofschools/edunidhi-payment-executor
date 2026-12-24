@@ -19,6 +19,9 @@ def main() -> int:
     issued_at = os.environ.get("REQUEST_ISSUED_AT", "").strip()
     signature = os.environ.get("REQUEST_SIGNATURE", "").strip().lower()
     kind = os.environ.get("REQUEST_KIND", "").strip()
+    delta_start_date = os.environ.get("REQUEST_DELTA_START_DATE", "").strip()
+    academic_year_id = os.environ.get("REQUEST_DELTA_ACADEMIC_YEAR_ID", "").strip()
+    allocation_backfill = os.environ.get("REQUEST_ALLOCATION_BACKFILL", "0").strip()
     if not is_edunidhi_web_app_endpoint(endpoint) or not run_id.isdigit() or len(run_token) < 20 or len(secret) < 32:
         print(json.dumps({"status": "rejected", "stage": "configuration"}))
         return 1
@@ -27,7 +30,13 @@ def main() -> int:
         age = int(time.time() * 1000) - issued
         if kind not in {"FULL", "PAYMENT_DELTA"} or age > 20 * 60 * 1000 or age < -60_000:
             raise ValueError("expired")
-        message = f"{os.environ.get('REQUEST_ID', '')}\n{issued_at}\n{kind}".encode("utf-8")
+        if allocation_backfill not in {"0", "1"}:
+            raise ValueError("backfill")
+        if kind == "PAYMENT_DELTA" and (not delta_start_date or not academic_year_id):
+            raise ValueError("delta parameters")
+        if kind == "FULL" and (delta_start_date or academic_year_id):
+            raise ValueError("full parameters")
+        message = f"{os.environ.get('REQUEST_ID', '')}\n{issued_at}\n{kind}\n{delta_start_date}\n{academic_year_id}\n{allocation_backfill}".encode("utf-8")
         expected = hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, signature):
             raise ValueError("signature")
@@ -35,7 +44,9 @@ def main() -> int:
         print(json.dumps({"status": "rejected", "stage": "authorization"}))
         return 1
     body = json.dumps({"action": "claimPaymentExecutorRun", "runId": run_id, "githubToken": run_token,
-                       "issuedAt": issued_at, "requestSignature": signature, "kind": kind}, separators=(",", ":")).encode()
+                       "issuedAt": issued_at, "requestSignature": signature, "kind": kind,
+                       "deltaStartDate": delta_start_date, "academicYearId": academic_year_id,
+                       "allocationBackfill": allocation_backfill}, separators=(",", ":")).encode()
     for attempt in range(12):
         try:
             request = Request(endpoint, data=body, headers={"Content-Type": "application/json"}, method="POST")

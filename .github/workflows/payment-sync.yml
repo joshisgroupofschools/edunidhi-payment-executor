@@ -65,6 +65,9 @@ jobs:
           REQUEST_ISSUED_AT: ${{ inputs.request_issued_at }}
           REQUEST_SIGNATURE: ${{ inputs.request_signature }}
           REQUEST_KIND: ${{ inputs.payment_delta && 'PAYMENT_DELTA' || 'FULL' }}
+          REQUEST_DELTA_START_DATE: ${{ inputs.payment_delta_start_date }}
+          REQUEST_DELTA_ACADEMIC_YEAR_ID: ${{ inputs.payment_delta_academic_year_id }}
+          REQUEST_ALLOCATION_BACKFILL: ${{ inputs.receipt_allocation_backfill && '1' || '0' }}
         run: python claim_run.py
 
       - name: Set up Python

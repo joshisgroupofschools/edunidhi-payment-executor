@@ -26,12 +26,17 @@ class ClaimRunTests(unittest.TestCase):
         issued = str(int(time.time() * 1000))
         request_id = "synthetic-request"
         kind = "PAYMENT_DELTA"
-        signature = hmac.new(secret.encode(), f"{request_id}\n{issued}\n{kind}".encode(), hashlib.sha256).hexdigest()
+        delta_start_date = "2026-12-21"
+        academic_year_id = "13"
+        backfill = "0"
+        signature = hmac.new(secret.encode(), f"{request_id}\n{issued}\n{kind}\n{delta_start_date}\n{academic_year_id}\n{backfill}".encode(), hashlib.sha256).hexdigest()
         self.env = patch.dict(os.environ, {
             "EDUNIDHI_APPS_SCRIPT_URL": "https://script.google.com/macros/s/test/exec",
             "GITHUB_RUN_ID": "123456789", "GITHUB_TOKEN": "x" * 40,
             "PAYMENT_EXECUTOR_CALLBACK_SECRET": secret, "REQUEST_ID": request_id,
             "REQUEST_ISSUED_AT": issued, "REQUEST_SIGNATURE": signature, "REQUEST_KIND": kind,
+            "REQUEST_DELTA_START_DATE": delta_start_date, "REQUEST_DELTA_ACADEMIC_YEAR_ID": academic_year_id,
+            "REQUEST_ALLOCATION_BACKFILL": backfill,
         })
         self.env.start()
 
@@ -45,10 +50,19 @@ class ClaimRunTests(unittest.TestCase):
         payload = json.loads(request.data)
         self.assertEqual(payload["action"], "claimPaymentExecutorRun")
         self.assertEqual(payload["runId"], "123456789")
+        self.assertEqual(payload["deltaStartDate"], "2026-12-21")
+        self.assertEqual(payload["academicYearId"], "13")
+        self.assertEqual(payload["allocationBackfill"], "0")
         self.assertNotIn(os.environ["PAYMENT_EXECUTOR_CALLBACK_SECRET"], request.data.decode())
 
     def test_invalid_request_signature_never_calls_receiver(self):
         with patch.dict(os.environ, {"REQUEST_SIGNATURE": "0" * 64}):
+            with patch("claim_run.urlopen") as opened:
+                self.assertEqual(claim_run.main(), 1)
+                opened.assert_not_called()
+
+    def test_parameter_change_invalidates_authorized_signature(self):
+        with patch.dict(os.environ, {"REQUEST_DELTA_START_DATE": "2026-12-01"}):
             with patch("claim_run.urlopen") as opened:
                 self.assertEqual(claim_run.main(), 1)
                 opened.assert_not_called()
