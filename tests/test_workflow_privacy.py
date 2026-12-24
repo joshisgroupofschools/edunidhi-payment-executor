@@ -12,6 +12,8 @@ class WorkflowPrivacyTests(unittest.TestCase):
         self.assertIn("actions: read", text)
         self.assertIn("contents: read", text)
         self.assertIn("python send_private_snapshot.py", text)
+        self.assertIn("python claim_run.py", text)
+        self.assertIn("request_signature:", text)
         self.assertIn("if: github.ref == 'refs/heads/main'", text)
 
     def test_private_sender_does_not_print_payload_or_response_body(self):

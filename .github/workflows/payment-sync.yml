@@ -8,6 +8,14 @@ on:
         description: Authorized request ID issued by Edunidhi Apps Script
         required: true
         type: string
+      request_issued_at:
+        description: Signed request creation time
+        required: true
+        type: string
+      request_signature:
+        description: HMAC signature issued by the private Apps Script backend
+        required: true
+        type: string
       payment_delta:
         description: Reconcile receipts since the previous verified check
         required: false
@@ -43,6 +51,18 @@ jobs:
     steps:
       - name: Check out the protected production branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Claim the authorized synchronization request
+        env:
+          EDUNIDHI_APPS_SCRIPT_URL: ${{ vars.EDUNIDHI_APPS_SCRIPT_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PAYMENT_EXECUTOR_CALLBACK_SECRET: ${{ secrets.PAYMENT_EXECUTOR_CALLBACK_SECRET }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          REQUEST_ISSUED_AT: ${{ inputs.request_issued_at }}
+          REQUEST_SIGNATURE: ${{ inputs.request_signature }}
+          REQUEST_KIND: ${{ inputs.payment_delta && 'PAYMENT_DELTA' || 'FULL' }}
+        run: python claim_run.py
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
