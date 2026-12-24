@@ -8,6 +8,7 @@ import hmac
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -16,6 +17,10 @@ from endpoint_validation import is_edunidhi_web_app_endpoint
 
 
 MAX_COMPRESSED_BYTES = 30_000_000
+MAX_UNCOMPRESSED_BYTES = 32_000_000
+CALLBACK_TIMEOUT_SECONDS = 180
+CALLBACK_MAX_ATTEMPTS = 8
+CALLBACK_RETRY_DELAY_SECONDS = 5
 
 
 def main() -> int:
@@ -29,6 +34,9 @@ def main() -> int:
         return 1
     try:
         raw = path.read_bytes()
+        if not raw or len(raw) > MAX_UNCOMPRESSED_BYTES:
+            print(json.dumps({"status": "failed", "stage": "payload_size"}))
+            return 1
         snapshot = json.loads(raw)
         if not isinstance(snapshot, dict) or snapshot.get("schema_version") != 1:
             print(json.dumps({"status": "failed", "stage": "snapshot_validation"}))
@@ -57,10 +65,10 @@ def main() -> int:
             "sha256": digest,
             "signature": signature,
         }, separators=(",", ":")).encode("utf-8")
-        for attempt in range(12):
+        for attempt in range(CALLBACK_MAX_ATTEMPTS):
             request = Request(endpoint, data=body, headers={"Content-Type": "application/json"}, method="POST")
             try:
-                with urlopen(request, timeout=300) as response:
+                with urlopen(request, timeout=CALLBACK_TIMEOUT_SECONDS) as response:
                     result = json.loads(response.read(10000).decode("utf-8"))
                 if result.get("ok"):
                     print(json.dumps({"status": "saved", "duplicate": bool(result.get("duplicate")), "attempt": attempt + 1}))
@@ -70,10 +78,9 @@ def main() -> int:
                     return 1
             except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError):
                 pass
-            if attempt < 11:
-                import time
-                time.sleep(5)
-        print(json.dumps({"status": "failed", "stage": "private_transfer", "attempts": 12}))
+            if attempt + 1 < CALLBACK_MAX_ATTEMPTS:
+                time.sleep(CALLBACK_RETRY_DELAY_SECONDS)
+        print(json.dumps({"status": "failed", "stage": "private_transfer", "attempts": CALLBACK_MAX_ATTEMPTS}))
         return 1
     except (OSError, ValueError, TypeError):
         print(json.dumps({"status": "failed", "stage": "snapshot_read"}))

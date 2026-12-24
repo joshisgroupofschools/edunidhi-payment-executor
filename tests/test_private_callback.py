@@ -86,6 +86,23 @@ class PrivateCallbackTests(unittest.TestCase):
                 self.assertEqual(send_private_snapshot.main(), 1)
                 opened.assert_not_called()
 
+    @patch("send_private_snapshot.time.sleep")
+    @patch("send_private_snapshot.urlopen", side_effect=[OSError("temporary"), OSError("temporary"), Response()])
+    def test_callback_retries_within_the_workflow_budget(self, opened, slept):
+        self.assertEqual(send_private_snapshot.main(), 0)
+        self.assertEqual(opened.call_count, 3)
+        self.assertTrue(all(call.kwargs["timeout"] == send_private_snapshot.CALLBACK_TIMEOUT_SECONDS for call in opened.call_args_list))
+        self.assertEqual(slept.call_count, 2)
+        budget = send_private_snapshot.CALLBACK_MAX_ATTEMPTS * send_private_snapshot.CALLBACK_TIMEOUT_SECONDS + (send_private_snapshot.CALLBACK_MAX_ATTEMPTS - 1) * send_private_snapshot.CALLBACK_RETRY_DELAY_SECONDS
+        self.assertLess(budget, 45 * 60, "all callback attempts fit inside the 45-minute workflow timeout")
+
+    def test_sender_rejects_uncompressed_payload_above_receiver_limit(self):
+        with open(self.path, "wb") as target:
+            target.write(b" " * (send_private_snapshot.MAX_UNCOMPRESSED_BYTES + 1))
+        with patch("send_private_snapshot.urlopen") as opened:
+            self.assertEqual(send_private_snapshot.main(), 1)
+            opened.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
