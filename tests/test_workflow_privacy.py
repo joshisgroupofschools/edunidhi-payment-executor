@@ -6,6 +6,20 @@ from unittest.mock import patch
 
 
 class WorkflowPrivacyTests(unittest.TestCase):
+    def test_pull_request_ci_has_no_environment_or_production_secrets(self):
+        text = Path('.github/workflows/tests.yml').read_text(encoding='utf-8')
+        self.assertIn('pull_request:', text)
+        self.assertIn('branches: [main]', text)
+        self.assertIn('executor-regression-tests:', text)
+        self.assertIn('contents: read', text)
+        self.assertIn("python -m unittest discover -s tests -p 'test_*.py' -v", text)
+        self.assertNotIn('environment:', text)
+        self.assertNotIn('secrets.', text)
+        self.assertNotIn('SCHOOLKNOT_PASSWORD', text)
+        self.assertNotIn('PAYMENT_EXECUTOR_CALLBACK_SECRET', text)
+        self.assertRegex(text, r'actions/checkout@[0-9a-f]{40}')
+        self.assertRegex(text, r'actions/setup-python@[0-9a-f]{40}')
+
     def test_both_private_transfer_stages_validate_the_receiver_url(self):
         for filename in ("claim_run.py", "send_private_snapshot.py"):
             source = Path(filename).read_text(encoding="utf-8")
