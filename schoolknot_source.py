@@ -43,6 +43,27 @@ def _schedule_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
 
 
+def school_group_for_class_name(value: str) -> str:
+    """Map SchoolKnot class labels to the stable Edunidhi identity group."""
+    text = re.sub(r"\s+", " ", str(value or "")).strip().upper()
+    if not text:
+        return ""
+    if "EUROKIDS" in text:
+        return "EUROKIDS"
+    if "CBSE" in text:
+        return "CBSE 1-10"
+    if "KAKATIYA" in text:
+        return "Kakatiya School"
+    if "SRI GAYATRI" in text:
+        return "Sri Gayatri School"
+    if "SSC" in text and re.search(r"\b(NURSERY|LKG|UKG|KG)\b", text):
+        return "SSC KG"
+    grade = re.search(r"(?<!\d)(10|[1-9])(?!\d)", text)
+    if "SSC" in text and grade:
+        return "SSC 1-5" if int(grade.group(1)) <= 5 else "SSC 6-10"
+    return ""
+
+
 def _schedule_due_date(term_schedule: dict | None, fee_head: str, term_name: str) -> str:
     if not term_schedule:
         return ""
@@ -128,15 +149,19 @@ def parse_due_report(page, branch_id: str, term_schedule: dict | None = None) ->
         if not academic_year:
             raise IncompleteReport("SchoolKnot did not show a selected academic year")
         students = []
-        seen_admissions: set[str] = set()
+        seen_identities: set[tuple[str, str]] = set()
         for row_index, cells in data_rows:
             name, admission, roll, klass, admission_date = (cells + [""] * 5)[:5]
             admission_key = admission.strip().casefold()
             if not admission_key:
                 raise IncompleteReport("A student row has no admission number")
-            if admission_key in seen_admissions:
-                raise IncompleteReport("Duplicate admission number in SchoolKnot Due Report")
-            seen_admissions.add(admission_key)
+            group = school_group_for_class_name(klass)
+            if not group:
+                raise IncompleteReport("A student row has a class label that cannot be mapped to an Edunidhi group")
+            identity = (group.casefold(), re.sub(r"\s+", "", admission_key))
+            if identity in seen_identities:
+                raise IncompleteReport("Duplicate school group and admission identity in SchoolKnot Due Report")
+            seen_identities.add(identity)
             due_components = []
             component_sum = Decimal("0.00")
             for i in range(5, total_index):

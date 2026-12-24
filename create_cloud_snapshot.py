@@ -140,6 +140,7 @@ def main() -> dict:
             "past_due_fee_head_totals": all_finance["past_due_fee_head_totals"],
             "positive_component_count": all_finance["positive_component_count"],
             "active_admission_numbers": all_finance["active_admission_numbers"],
+            "active_student_identities": all_finance["active_student_identities"],
             "past_due_admission_numbers": all_finance["past_due_admission_numbers"],
             "records": all_finance["positive_components"],
             "fee_term_schedule": all_finance["fee_term_schedule"],

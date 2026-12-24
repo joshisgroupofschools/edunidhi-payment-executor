@@ -18,6 +18,7 @@ from schoolknot_source import (
     IncompleteReport,
     SchoolKnotAuthRequired,
     parse_due_report,
+    school_group_for_class_name,
 )
 
 
@@ -32,6 +33,44 @@ class ReceiptHistoryExtractionError(RuntimeError):
 
 class ActiveRosterExtractionError(RuntimeError):
     """Safe stage marker for an incomplete or unmatched active-student roster."""
+
+
+def active_student_identities_from_due(due_students: list[dict]) -> list[dict]:
+    """Build the extractor's authoritative group/admission identities."""
+    identities, seen = [], set()
+    for student in due_students:
+        group = school_group_for_class_name(student.get("class"))
+        admission = re.sub(r"\s+", "", str(student.get("admission_number") or "")).casefold()
+        identity = (group.casefold(), admission)
+        if not group or not admission or identity in seen:
+            raise ActiveRosterExtractionError("SchoolKnot due report has a missing, unmapped or repeated group/admission identity")
+        seen.add(identity)
+        identities.append({"group": group, "admission_number": str(student["admission_number"]).strip()})
+    return identities
+
+
+def normalize_active_student_records(records: list[dict]) -> list[dict]:
+    """Normalize SchoolKnot active roster rows with group-scoped uniqueness."""
+    seen = set()
+    for record in records:
+        admission = re.sub(r"\s+", "", str(record.get("admission") or "")).casefold()
+        group = school_group_for_class_name(record.get("className"))
+        identity = (group.casefold(), admission)
+        if not admission or not group or identity in seen:
+            raise IncompleteReport("SchoolKnot active-student roster has a missing, unmapped or repeated group/admission identity")
+        if not record.get("name") or not record.get("className"):
+            raise IncompleteReport("SchoolKnot active-student roster has a missing student name or class")
+        record["admission_number"] = str(record.pop("admission", "")).strip()
+        record["student_name"] = str(record.pop("name", "")).strip()
+        record["father_name"] = str(record.pop("father", "") or "").strip()
+        record["mother_name"] = str(record.pop("mother", "") or "").strip()
+        record["father_mobile"] = str(record.pop("fatherMobile", "") or "").strip()
+        record["mother_mobile"] = str(record.pop("motherMobile", "") or "").strip()
+        record["class_name"] = str(record.pop("className", "") or "").strip()
+        record["date_of_birth"] = str(record.pop("dateOfBirth", "") or "").strip()
+        record["group"] = group
+        seen.add(identity)
+    return records
 
 
 def _read_active_students(page, academic_year_id: str) -> list[dict]:
@@ -131,23 +170,7 @@ def _read_active_students(page, academic_year_id: str) -> list[dict]:
     records = result.get("records") if isinstance(result, dict) else None
     if not isinstance(records, list) or not records or len(records) != int(result.get("count", -1)) or len(records) != int(result.get("total", -1)):
         raise IncompleteReport("SchoolKnot active-student roster returned an incomplete page")
-    seen = set()
-    for record in records:
-        admission = re.sub(r"\s+", "", str(record.get("admission") or "")).casefold()
-        if not admission or admission in seen:
-            raise IncompleteReport("SchoolKnot active-student roster has a missing or repeated admission number")
-        if not record.get("name") or not record.get("className"):
-            raise IncompleteReport("SchoolKnot active-student roster has a missing student name or class")
-        record["admission_number"] = str(record.pop("admission")).strip()
-        record["student_name"] = str(record.pop("name")).strip()
-        record["father_name"] = str(record.pop("father") or "").strip()
-        record["mother_name"] = str(record.pop("mother") or "").strip()
-        record["father_mobile"] = str(record.pop("fatherMobile") or "").strip()
-        record["mother_mobile"] = str(record.pop("motherMobile") or "").strip()
-        record["class_name"] = str(record.pop("className") or "").strip()
-        record["date_of_birth"] = str(record.pop("dateOfBirth") or "").strip()
-        seen.add(admission)
-    return records
+    return normalize_active_student_records(records)
 
 
 def _open_context(playwright):
@@ -264,19 +287,23 @@ def fetch_all_finance() -> dict:
                 safe_detail = str(exc) if isinstance(exc, (IncompleteReport, SchoolKnotAuthRequired)) else type(exc).__name__
                 raise ActiveRosterExtractionError(safe_detail) from None
 
-            def admission_key(value: str) -> str:
-                return re.sub(r"\s+", "", str(value or "")).casefold()
+            def identity_key(group: str, admission: str) -> tuple[str, str]:
+                return re.sub(r"\s+", " ", str(group or "")).strip().casefold(), re.sub(r"\s+", "", str(admission or "")).casefold()
 
-            roster_admissions = {admission_key(item["admission_number"]) for item in active_students}
-            due_admissions = {admission_key(student["admission_number"]) for student in due.students}
-            due_outside_roster = due_admissions - roster_admissions
+            roster_identities = {identity_key(item["group"], item["admission_number"]) for item in active_students}
+            active_student_identities = active_student_identities_from_due(due.students)
+            due_identities = {identity_key(item["group"], item["admission_number"]) for item in active_student_identities}
+            if any(not group for group, _admission in roster_identities | due_identities):
+                raise ActiveRosterExtractionError("SchoolKnot has an active or due-report student with an unmapped school group")
+            if len(roster_identities) != len(active_students) or len(due_identities) != len(due.students):
+                raise ActiveRosterExtractionError("SchoolKnot repeated a group and admission identity in its active roster or due report")
+            due_outside_roster = due_identities - roster_identities
             if due_outside_roster:
                 raise ActiveRosterExtractionError("SchoolKnot due-report students do not all match its active-student roster")
 
             def component_key(student, component):
-                return tuple(re.sub(r"\s+", " ", str(value or "")).strip().casefold() for value in (
-                    student["admission_number"], component["fee_head"], component["installment"]
-                ))
+                return (*identity_key(school_group_for_class_name(student["class"]), student["admission_number"]),
+                        *(re.sub(r"\s+", " ", str(value or "")).strip().casefold() for value in (component["fee_head"], component["installment"])))
 
             past_due_by_component: dict[tuple[str, str, str], Decimal] = {}
             for student in past_due.students:
@@ -298,8 +325,10 @@ def fetch_all_finance() -> dict:
                     past_due_fee_head_totals[head] = past_due_fee_head_totals.get(head, Decimal("0.00")) + past_amount
                     amount = component["due_amount"]
                     if amount > 0:
+                        group = school_group_for_class_name(student["class"])
                         positive_rows.append({
                             "academic_year": due.academic_year,
+                            "group": group,
                             "admission_number": student["admission_number"],
                             "student_name": student["student_name"],
                             "roll_number": student["roll_number"],
@@ -339,6 +368,7 @@ def fetch_all_finance() -> dict:
                 "positive_component_count": len(positive_rows),
                 "positive_components": positive_rows,
                 "active_admission_numbers": [student["admission_number"] for student in due.students],
+                "active_student_identities": active_student_identities,
                 "past_due_admission_numbers": [student["admission_number"] for student in past_due.students],
                 "active_students": active_students,
                 "active_student_count": len(active_students),
