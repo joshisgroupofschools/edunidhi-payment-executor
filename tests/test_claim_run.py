@@ -61,11 +61,19 @@ class ClaimRunTests(unittest.TestCase):
                 self.assertEqual(claim_run.main(), 1)
                 opened.assert_not_called()
 
-    def test_parameter_change_invalidates_authorized_signature(self):
-        with patch.dict(os.environ, {"REQUEST_DELTA_START_DATE": "2026-12-01"}):
-            with patch("claim_run.urlopen") as opened:
-                self.assertEqual(claim_run.main(), 1)
-                opened.assert_not_called()
+    def test_each_extraction_parameter_is_bound_to_the_authorized_signature(self):
+        changes = {
+            "REQUEST_DELTA_START_DATE": "2026-12-01",
+            "REQUEST_DELTA_ACADEMIC_YEAR_ID": "other-year",
+            "REQUEST_KIND": "FULL",
+            "REQUEST_ALLOCATION_BACKFILL": "1",
+        }
+        for name, value in changes.items():
+            with self.subTest(parameter=name):
+                with patch.dict(os.environ, {name: value}):
+                    with patch("claim_run.urlopen") as opened:
+                        self.assertEqual(claim_run.main(), 1)
+                        opened.assert_not_called()
 
 
 if __name__ == "__main__":
