@@ -49,6 +49,12 @@ class FakePage:
 
 
 class GroupScopedDueReportTests(unittest.TestCase):
+    def test_class_labels_match_the_backend_groups(self):
+        for label, group in (("JOSHI'S PLAYGROUP", "SSC KG"), ("JOSHI\u2019S PLAYGROUP", "SSC KG"), ("Joshis Playgroup", "SSC KG"),
+                             ("NURSERY A", "SSC KG"), ("LKG A [SSC]", "SSC KG"), ("EUROKIDS PLAYGROUP", "EUROKIDS"),
+                             ("6 SCHOLARS", "CBSE 1-10"), ("LKG [CBSE]", "CBSE 1-10"), ("10 SAHAS [SSC]", "SSC 6-10"), ("DEMO", "")):
+            self.assertEqual(school_group_for_class_name(label), group, label)
+
     def test_same_admission_in_two_groups_is_retained_as_two_students(self):
         page = FakePage([
             ["Synthetic SSC student", "915", "1", "5 SAHAS [SSC]", "2020-01-01", "100.00", "100.00"],

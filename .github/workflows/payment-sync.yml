@@ -104,7 +104,7 @@ jobs:
               if not valid:
                   raise SystemExit(1)
           except Exception as error:
-              print(json.dumps({"status": "failed", "stage": getattr(error, "stage", "extraction"), "error_type": type(error).__name__}))
+              print(json.dumps({"status": "failed", "stage": getattr(error, "stage", "extraction"), "error_type": type(error).__name__, "location": getattr(error, "location", "")}))
               raise SystemExit(1) from None
           PY
 
