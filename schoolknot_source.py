@@ -50,12 +50,15 @@ def school_group_for_class_name(value: str) -> str:
         return ""
     if "EUROKIDS" in text:
         return "EUROKIDS"
-    if "CBSE" in text:
+    if "CBSE" in text or re.search(r"\b(SCHOLARS|ACHIEVERS|PIONEERS?)\b", text):
         return "CBSE 1-10"
     if "KAKATIYA" in text:
         return "Kakatiya School"
     if "SRI GAYATRI" in text:
         return "Sri Gayatri School"
+    # Same rule as feeGroup_ in the Edunidhi backend: JOSHI'S PLAYGROUP and unlabelled KG classes are SSC KG.
+    if re.match(r"JOSHIS?\b", text) or text.startswith(("NURSERY ", "LKG ", "UKG ")):
+        return "SSC KG"
     if "SSC" in text and re.search(r"\b(NURSERY|LKG|UKG|KG)\b", text):
         return "SSC KG"
     grade = re.search(r"(?<!\d)(10|[1-9])(?!\d)", text)

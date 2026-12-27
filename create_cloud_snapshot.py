@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -24,11 +25,25 @@ def write_private_snapshot(snapshot: dict, path: Path = OUTPUT) -> None:
     write_private_bytes(Path(path), encoded)
 
 
+def failure_location(error: BaseException | None) -> str:
+    """Name the source line that first failed. Never include the message, which can hold student data."""
+    while error is not None and error.__context__ is not None:
+        error = error.__context__
+    location, frame = "", getattr(error, "__traceback__", None)
+    while frame is not None:
+        path = Path(frame.tb_frame.f_code.co_filename)
+        if path.parent == ROOT:
+            location = f"{path.name}:{frame.tb_lineno}"
+        frame = frame.tb_next
+    return location
+
+
 class SnapshotStageError(RuntimeError):
     def __init__(self, stage: str, source_error_type: str):
         super().__init__(stage)
         self.stage = stage
         self.source_error_type = source_error_type
+        self.location = failure_location(sys.exc_info()[1])
 
 
 def money(value) -> str:
