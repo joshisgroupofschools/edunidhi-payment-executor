@@ -178,8 +178,9 @@ def _open_context(playwright):
     value = os.environ.get(STORAGE_STATE_ENV, "").strip()
     if not value:
         PROFILE_DIR.parent.mkdir(parents=True, exist_ok=True)
+        channel = os.environ.get("SCHOOLKNOT_CHROMIUM_CHANNEL", "").strip()
         context = playwright.chromium.launch_persistent_context(
-            str(PROFILE_DIR), headless=True,
+            str(PROFILE_DIR), headless=True, channel=channel or None,
             viewport={"width": 1400, "height": 900}, timeout=20000,
         )
         return context, None, None
