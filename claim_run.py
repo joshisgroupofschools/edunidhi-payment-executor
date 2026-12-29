@@ -28,7 +28,7 @@ def main() -> int:
     try:
         issued = int(issued_at)
         age = int(time.time() * 1000) - issued
-        if kind not in {"FULL", "PAYMENT_DELTA"} or age > 20 * 60 * 1000 or age < -60_000:
+        if kind not in {"FULL", "PAYMENT_DELTA"} or age > 50 * 60 * 1000 or age < -60_000:
             raise ValueError("expired")
         if allocation_backfill not in {"0", "1"}:
             raise ValueError("backfill")
