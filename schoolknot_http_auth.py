@@ -316,7 +316,27 @@ def schoolknot_fee_term_schedule_payload(academic_year_id: str = "") -> dict:
     except Exception as exc:
         raise IncompleteReport(f"SchoolKnot fee-term request failed at {stage} ({type(exc).__name__})") from None
 
+class ReceiptsChangedDuringRead(IncompleteReport):
+    """The receipt list and the collection total disagree, usually for a moment."""
+
+
 def schoolknot_receipt_history_payload(start_date: str | None = None, academic_year_id: str | None = None) -> dict:
+    """Read receipts that match SchoolKnot's own collection total exactly.
+
+    The list and the total are two separate requests. A receipt made or
+    cancelled between them makes them disagree, so both are read again. They
+    must still agree in the end; a lasting difference is never accepted.
+    """
+    for attempt in range(3):
+        try:
+            return _read_receipt_history(start_date, academic_year_id)
+        except ReceiptsChangedDuringRead:
+            if attempt == 2:
+                raise
+            time.sleep(3)
+
+
+def _read_receipt_history(start_date: str | None = None, academic_year_id: str | None = None) -> dict:
     """Read the full available receipt history, not the page's short default date window."""
     username = os.environ.get("SCHOOLKNOT_USERNAME", "")
     password = os.environ.get("SCHOOLKNOT_PASSWORD", "")
@@ -415,7 +435,7 @@ def schoolknot_receipt_history_payload(start_date: str | None = None, academic_y
             "reconciled": valid_total == report_total,
         })
         if valid_total != report_total:
-            raise IncompleteReport("Valid SchoolKnot receipts do not match the Fee Collection Report")
+            raise ReceiptsChangedDuringRead("Valid SchoolKnot receipts do not match the Fee Collection Report")
     payload["receipt_reconciliation"] = receipt_reconciliation
 
     allocation_cutoff = (requested_start - timedelta(days=1)) if start_date else local_today - timedelta(days=7)
